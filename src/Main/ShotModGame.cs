@@ -17,7 +17,6 @@ public class ShotGame(GameWindowSettings gameWindowSettings, NativeWindowSetting
     : GameWindow(gameWindowSettings, nativeWindowSettings)
 {
     private readonly ShotCamera _camera = new ShotCamera();
-    
     private ImGuiController _controller = null!;
     private MODE _gizmoMode = MODE.WORLD;
     private OPERATION _gizmoOperation = OPERATION.TRANSLATE;
@@ -84,14 +83,10 @@ public class ShotGame(GameWindowSettings gameWindowSettings, NativeWindowSetting
 
     private uint _cubeVao;
     private uint _lightVao;
-
     private uint _vbo;
-
     private ShotMaterial _lampMat = null!;
     private ShotMaterial _objectMat = null!;
-
     private Vector3 _lightPos = new Vector3(0, 0, 3);
-
     private uint _tex1;
     private uint _tex2;
     private int _selectedObject;
@@ -107,7 +102,6 @@ public class ShotGame(GameWindowSettings gameWindowSettings, NativeWindowSetting
         GL.Enable(EnableCap.DebugOutput);
         GL.Enable(EnableCap.DebugOutputSynchronous);
         GL.Enable(EnableCap.DepthTest);
-
 
         _lampMat = new ShotMaterial(new Dictionary<ShaderType, string>
         {
@@ -149,7 +143,6 @@ public class ShotGame(GameWindowSettings gameWindowSettings, NativeWindowSetting
         GL.VertexAttribPointer(2, 2, VertexAttribPointerType.Float, false, sizeof(float) * 8,
             6 * sizeof(float));
         GL.EnableVertexAttribArray(2);
-
 
         _tex1 = LoadTexture("Assets/container2.png");
         _tex2 = LoadTexture("Assets/lighting_maps_specular_color.png");
@@ -194,22 +187,26 @@ public class ShotGame(GameWindowSettings gameWindowSettings, NativeWindowSetting
     protected override void OnRenderFrame(FrameEventArgs e)
     {
         base.OnRenderFrame(e);
-
         GL.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit);
         GL.ClearColor(new Color4(0.1f, 0.1f, 0.1f, 1.0f));
-
         _controller.Update(this, (float)e.Time);
 
         _objectMat.Use();
-        _objectMat.SetVector3Uniform("light.direction", new Vector3(-0.2f, -1.0f, -0.3f));
+        // _objectMat.SetVector3Uniform("light.direction", new Vector3(-0.2f, -1.0f, -0.3f));
+        // _objectMat.SetVector3Uniform("light.position", _lightPos);
+        _objectMat.SetVector3Uniform("light.position", _camera.Position);
+        _objectMat.SetVector3Uniform("light.direction", _camera.CameraForward);
+        _objectMat.SetFloatUniform("light.cutOff",   MathF.Cos(float.DegreesToRadians(12.5f)));
+        _objectMat.SetFloatUniform("light.outerCutOff",   MathF.Cos(float.DegreesToRadians(17.5f)));
         _objectMat.SetVector3Uniform("light.ambient", new Vector3(0.2f, 0.2f, 0.2f));
         _objectMat.SetVector3Uniform("light.diffuse", new Vector3(0.5f, 0.5f, 0.5f));
         _objectMat.SetVector3Uniform("light.specular", new Vector3(1.0f, 1.0f, 1.0f));
-
+        _objectMat.SetFloatUniform("light.constant",  1.0f);
+        _objectMat.SetFloatUniform("light.linear",    0.09f);
+        _objectMat.SetFloatUniform("light.quadratic", 0.032f);	
         _objectMat.SetMatrix4Uniform("projection", _camera.projection);
         _objectMat.SetMatrix4Uniform("view", _camera.view);
         _objectMat.SetVector3Uniform("viewPos", _camera.Position);
-
         _objectMat.SetFloatUniform("material.shininess", 32.0f);
 
         GL.ActiveTexture(TextureUnit.Texture0);
@@ -223,8 +220,6 @@ public class ShotGame(GameWindowSettings gameWindowSettings, NativeWindowSetting
             var objectModel = _cubeTransforms[i].Model;
 
             _objectMat.SetMatrix4Uniform("model", objectModel);
-
-
             _objectMat.SetIntUniform("selected", i == _selectedObject ? 1 : 0);
 
             GL.DrawArrays(PrimitiveType.Triangles, 0, 36);
@@ -251,18 +246,12 @@ public class ShotGame(GameWindowSettings gameWindowSettings, NativeWindowSetting
             _lightPos = snLightPos.Sys2OpenTk();
             ImGui.End();
         }
-        else
-        {
-            ImGui.End();
-        }
 
         if (ImGui.Begin("Inspector"))
         {
             Matrix4 selectedObjectModel = _cubeTransforms[_selectedObject].Model;
-
             ImGuizmo.Manipulate(ref _camera.view.Row0.X, ref _camera.projection.Row0.X, _gizmoOperation, _gizmoMode,
                 ref selectedObjectModel.Row0.X);
-            
             _cubeTransforms[_selectedObject].SetModel(selectedObjectModel);
 
             var selectedPosition = _cubeTransforms[_selectedObject].position.OpenTk2Sys();
@@ -274,11 +263,6 @@ public class ShotGame(GameWindowSettings gameWindowSettings, NativeWindowSetting
             var selectedScale = _cubeTransforms[_selectedObject].scale.OpenTk2Sys();
             ImGui.DragFloat3("Scale", ref selectedScale, 0.1f);
             _cubeTransforms[_selectedObject].scale = selectedScale.Sys2OpenTk();
-
-            ImGui.End();
-        }
-        else
-        {
             ImGui.End();
         }
 
@@ -291,24 +275,10 @@ public class ShotGame(GameWindowSettings gameWindowSettings, NativeWindowSetting
                     _selectedObject = i;
                 }
             }
-
             ImGui.End();
         }
-        else
-        {
-            ImGui.End();
-        }
-        
-        // _lineMat.Use();
-        // foreach (var line in _lines)
-        // {
-        //     _lineMat.SetMatrix4Uniform("projection", _camera.projection);
-        //     _lineMat.SetMatrix4Uniform("view", _camera.view);
-        //     line.Render();
-        // }
 
         _controller.Render();
-
         SwapBuffers();
     }
 
@@ -390,9 +360,12 @@ public class ShotGame(GameWindowSettings gameWindowSettings, NativeWindowSetting
         var format = PixelFormat.Red;
 
         if (image.Comp == ColorComponents.RedGreenBlue)
+        {
             format = PixelFormat.Rgb;
-        else if (image.Comp == ColorComponents.RedGreenBlueAlpha)
+        }
+        else if (image.Comp == ColorComponents.RedGreenBlueAlpha){
             format = PixelFormat.Rgba;
+        }
 
         GL.BindTexture(TextureTarget.Texture2D, textureId);
         GL.TexImage2D(TextureTarget.Texture2D, 0, (PixelInternalFormat)format, image.Width, image.Height, 0, format,
@@ -406,5 +379,4 @@ public class ShotGame(GameWindowSettings gameWindowSettings, NativeWindowSetting
 
         return textureId;
     }
-    
 }
