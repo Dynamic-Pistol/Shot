@@ -5,40 +5,40 @@ namespace Shot.Rendering.Objects;
 
 public class ShotCamera
 {
-    public Matrix4 Projection;
-    public Matrix4 View;
+    public Matrix4 projection;
+    public Matrix4 view;
     
     private readonly Vector3 _worldUp = Vector3.UnitY;
     private Vector3 _cameraUp = Vector3.UnitY;
-    private Vector3 _cameraForward = -Vector3.UnitZ;
+    public Vector3 Forward { get; private set; } = -Vector3.UnitZ;
     private Vector3 _cameraRight = Vector3.UnitX;
     
     public Vector3 Position { get; private set; } = new Vector3(0, 0, 6);
-    public float Yaw = -90.0f;
-    public float Pitch;
+    public float yaw = -90.0f;
+    public float pitch;
     public float Fov { get; private set; } = 45.0f;
 
     private bool _canRotate = true;
     private const float Speed = 6;
-    public float AspectRatio;
+    public float aspectRatio;
 
     public void UpdateCamera()
     { 
-        View = Matrix4.LookAt(Position, Position + _cameraForward, _cameraUp);
-        Projection = Matrix4.CreatePerspectiveFieldOfView(MathHelper.DegreesToRadians(Fov),
-            AspectRatio,
+        view = Matrix4.LookAt(Position, Position + Forward, _cameraUp);
+        projection = Matrix4.CreatePerspectiveFieldOfView(MathHelper.DegreesToRadians(Fov),
+            aspectRatio,
             0.1f, 100f);
     }
 
     public void SetCamera()
     {
-        Position = View.ExtractTranslation();
+        Position = view.ExtractTranslation();
     }
         
     public void MoveCamera(Vector3 moveInput, float delta, float scrollDelta)
     {
         Position += _cameraRight * moveInput.X * Speed * delta;
-        Position += _cameraForward * moveInput.Y * Speed * delta;
+        Position += Forward * moveInput.Y * Speed * delta;
         Position += _cameraUp * moveInput.Z * Speed * delta;
         Fov = Math.Clamp(Fov - scrollDelta, 1, 45);
     }
@@ -52,16 +52,16 @@ public class ShotCamera
 
         Vector3 front;
         
-        Yaw += moveX;
-        Pitch -= moveY;
+        yaw += moveX;
+        pitch -= moveY;
 
-        Pitch = Math.Clamp(Pitch, -89f, 89f);
-        front.X = MathF.Cos(MathHelper.DegreesToRadians(Yaw)) * MathF.Cos(MathHelper.DegreesToRadians(Pitch));
-        front.Y = MathF.Sin(MathHelper.DegreesToRadians(Pitch));
-        front.Z = MathF.Sin(MathHelper.DegreesToRadians(Yaw)) * MathF.Cos(MathHelper.DegreesToRadians(Pitch));
-        _cameraForward = Vector3.Normalize(front);
-        _cameraRight = Vector3.Normalize(Vector3.Cross(_cameraForward, _worldUp));
-        _cameraUp = Vector3.Normalize(Vector3.Cross(_cameraRight, _cameraForward));
+        pitch = Math.Clamp(pitch, -89f, 89f);
+        front.X = MathF.Cos(MathHelper.DegreesToRadians(yaw)) * MathF.Cos(MathHelper.DegreesToRadians(pitch));
+        front.Y = MathF.Sin(MathHelper.DegreesToRadians(pitch));
+        front.Z = MathF.Sin(MathHelper.DegreesToRadians(yaw)) * MathF.Cos(MathHelper.DegreesToRadians(pitch));
+        Forward = Vector3.Normalize(front);
+        _cameraRight = Vector3.Normalize(Vector3.Cross(Forward, _worldUp));
+        _cameraUp = Vector3.Normalize(Vector3.Cross(_cameraRight, Forward));
     }
     
 

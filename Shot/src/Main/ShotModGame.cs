@@ -10,7 +10,6 @@ using Shot.GUI;
 using Shot.Rendering.Objects;
 using Shot.ShotMath;
 using StbImageSharp;
-using Vector2 = System.Numerics.Vector2;
 
 namespace Shot.Main;
 
@@ -82,16 +81,19 @@ public class ShotGame(GameWindowSettings gameWindowSettings, NativeWindowSetting
         new ShotTransform(new Vector3(-1.3f, 1.0f, -1.5f))
     ];
 
+    private readonly ShotTransform[] _lightTransforms =
+    [
+        new ShotTransform(new Vector3(0.7f, 0.2f, 2.0f)),
+        new ShotTransform(new Vector3(2.3f, -3.3f, -4.0f)),
+        new ShotTransform(new Vector3(-4.0f, 2.0f, -12.0f)),
+        new ShotTransform(new Vector3(0.0f, 0.0f, -3.0f))
+    ];
+
     private uint _cubeVao;
     private uint _lightVao;
-
     private uint _vbo;
-
     private ShotMaterial _lampMat = null!;
     private ShotMaterial _objectMat = null!;
-
-    private Vector3 _lightPos = new Vector3(0, 0, 3);
-
     private uint _tex1;
     private uint _tex2;
     private int _selectedObject;
@@ -99,8 +101,7 @@ public class ShotGame(GameWindowSettings gameWindowSettings, NativeWindowSetting
     protected override void OnLoad()
     {
         base.OnLoad();
-
-        _camera.AspectRatio = (float)FramebufferSize.X / FramebufferSize.Y;
+        _camera.aspectRatio = (float)FramebufferSize.X / FramebufferSize.Y;
         _camera.LockCamera();
         _controller = new ImGuiController(ClientSize.X, ClientSize.Y);
 
@@ -108,7 +109,6 @@ public class ShotGame(GameWindowSettings gameWindowSettings, NativeWindowSetting
         GL.Enable(EnableCap.DebugOutput);
         GL.Enable(EnableCap.DebugOutputSynchronous);
         GL.Enable(EnableCap.DepthTest);
-
 
         _lampMat = new ShotMaterial(new Dictionary<ShaderType, string>
         {
@@ -161,8 +161,13 @@ public class ShotGame(GameWindowSettings gameWindowSettings, NativeWindowSetting
         for (int i = 0; i < _cubeTransforms.Length; i++)
         {
             var rot = MathHelper.DegreesToRadians(20f * i);
-            _cubeTransforms[i].EularRotation =
+            _cubeTransforms[i].eularRotation =
                 Quaternion.FromAxisAngle(new Vector3(1.0f, 0.3f, 0.5f), rot).ToEulerAngles();
+        }
+
+        for (int i = 0; i < _lightTransforms.Length; i++)
+        {
+            _lightTransforms[i].scale = Vector3.One * 0.25f;
         }
     }
 
@@ -170,6 +175,7 @@ public class ShotGame(GameWindowSettings gameWindowSettings, NativeWindowSetting
     {
         base.OnUpdateFrame(args);
         var moveInput = Vector3.Zero;
+
         moveInput.X = Convert.ToSingle(KeyboardState[Keys.D]) - Convert.ToSingle(KeyboardState[Keys.A]);
         moveInput.Y = Convert.ToSingle(KeyboardState[Keys.W]) - Convert.ToSingle(KeyboardState[Keys.S]);
         moveInput.Z = Convert.ToSingle(KeyboardState[Keys.E]) - Convert.ToSingle(KeyboardState[Keys.Q]);
@@ -183,35 +189,74 @@ public class ShotGame(GameWindowSettings gameWindowSettings, NativeWindowSetting
     {
         base.OnMouseMove(e);
         const float sensitivity = 0.04f;
-        float moveX = e.DeltaX * sensitivity;
-        float moveY = e.DeltaY * sensitivity;
+
+        var moveX = e.DeltaX * sensitivity;
+        var moveY = e.DeltaY * sensitivity;
+
         _camera.RotateCamera(moveX, moveY);
     }
 
     protected override void OnRenderFrame(FrameEventArgs e)
     {
         base.OnRenderFrame(e);
-
         GL.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit);
         GL.ClearColor(new Color4(0.1f, 0.1f, 0.1f, 1.0f));
-
         _controller.Update(this, (float)e.Time);
 
-        var matrix = Matrix4.Identity;
-        ImGuizmo.DrawGrid(ref _camera.View.Row0.X, ref _camera.Projection.Row0.X, ref matrix.Row0.X, 20);
-        ImGuizmo.ViewManipulate(ref _camera.View.Row0.X, 1, Vector2.Zero, new Vector2(100, 100), 255);
-
         _objectMat.Use();
-        _objectMat.SetVector3Uniform("light.direction", new Vector3(-0.2f, -1.0f, -0.3f));
-        _objectMat.SetVector3Uniform("light.ambient", new Vector3(0.2f, 0.2f, 0.2f));
-        _objectMat.SetVector3Uniform("light.diffuse", new Vector3(0.5f, 0.5f, 0.5f));
-        _objectMat.SetVector3Uniform("light.specular", new Vector3(1.0f, 1.0f, 1.0f));
-
-        _objectMat.SetMatrix4Uniform("projection", _camera.Projection);
-        _objectMat.SetMatrix4Uniform("view", _camera.View);
         _objectMat.SetVector3Uniform("viewPos", _camera.Position);
-
         _objectMat.SetFloatUniform("material.shininess", 32.0f);
+        // directional light
+        _objectMat.SetVector3Uniform("dirLight.direction",new Vector3(-0.2f, -1.0f, -0.3f));
+        _objectMat.SetVector3Uniform("dirLight.ambient", new Vector3(0.05f, 0.05f, 0.05f));
+        _objectMat.SetVector3Uniform("dirLight.diffuse", new Vector3(0.4f, 0.4f, 0.4f));
+        _objectMat.SetVector3Uniform("dirLight.specular", new Vector3(0.5f, 0.5f, 0.5f));
+        // point light 1
+        _objectMat.SetVector3Uniform("pointLights[0].position", _lightTransforms[0].position);
+        _objectMat.SetVector3Uniform("pointLights[0].ambient", new Vector3(0.05f, 0.05f, 0.05f));
+        _objectMat.SetVector3Uniform("pointLights[0].diffuse", new Vector3(0.8f, 0.8f, 0.8f));
+        _objectMat.SetVector3Uniform("pointLights[0].specular", new Vector3(1.0f, 1.0f, 1.0f));
+        _objectMat.SetFloatUniform("pointLights[0].constant", 1.0f);
+        _objectMat.SetFloatUniform("pointLights[0].linear", 0.09f);
+        _objectMat.SetFloatUniform("pointLights[0].quadratic", 0.032f);
+        // point light 2
+        _objectMat.SetVector3Uniform("pointLights[1].position", _lightTransforms[1].position);
+        _objectMat.SetVector3Uniform("pointLights[1].ambient", new Vector3(0.05f, 0.05f, 0.05f));
+        _objectMat.SetVector3Uniform("pointLights[1].diffuse", new Vector3(0.8f, 0.8f, 0.8f));
+        _objectMat.SetVector3Uniform("pointLights[1].specular", new Vector3(1.0f, 1.0f, 1.0f));
+        _objectMat.SetFloatUniform("pointLights[1].constant", 1.0f);
+        _objectMat.SetFloatUniform("pointLights[1].linear", 0.09f);
+        _objectMat.SetFloatUniform("pointLights[1].quadratic", 0.032f);
+        // point light 3
+        _objectMat.SetVector3Uniform("pointLights[2].position", _lightTransforms[2].position);
+        _objectMat.SetVector3Uniform("pointLights[2].ambient", new Vector3(0.05f, 0.05f, 0.05f));
+        _objectMat.SetVector3Uniform("pointLights[2].diffuse", new Vector3(0.8f, 0.8f, 0.8f));
+        _objectMat.SetVector3Uniform("pointLights[2].specular", new Vector3(1.0f, 1.0f, 1.0f));
+        _objectMat.SetFloatUniform("pointLights[2].constant", 1.0f);
+        _objectMat.SetFloatUniform("pointLights[2].linear", 0.09f);
+        _objectMat.SetFloatUniform("pointLights[2].quadratic", 0.032f);
+        // point light 4
+        _objectMat.SetVector3Uniform("pointLights[3].position", _lightTransforms[3].position);
+        _objectMat.SetVector3Uniform("pointLights[3].ambient", new Vector3(0.05f, 0.05f, 0.05f));
+        _objectMat.SetVector3Uniform("pointLights[3].diffuse", new Vector3(0.8f, 0.8f, 0.8f));
+        _objectMat.SetVector3Uniform("pointLights[3].specular", new Vector3(1.0f, 1.0f, 1.0f));
+        _objectMat.SetFloatUniform("pointLights[3].constant", 1.0f);
+        _objectMat.SetFloatUniform("pointLights[3].linear", 0.09f);
+        _objectMat.SetFloatUniform("pointLights[3].quadratic", 0.032f);
+        // spotLight
+       _objectMat.SetVector3Uniform("spotLight.position", _camera.Position);
+       _objectMat.SetVector3Uniform("spotLight.direction", _camera.Forward);
+       _objectMat.SetVector3Uniform("spotLight.ambient", new Vector3(0.0f, 0.0f, 0.0f));
+       _objectMat.SetVector3Uniform("spotLight.diffuse", new Vector3(1.0f, 1.0f, 1.0f));
+       _objectMat.SetVector3Uniform("spotLight.specular",new Vector3( 1.0f, 1.0f, 1.0f));
+       _objectMat.SetFloatUniform("spotLight.constant", 1.0f);
+       _objectMat.SetFloatUniform("spotLight.linear", 0.09f);
+       _objectMat.SetFloatUniform("spotLight.quadratic", 0.032f);
+       _objectMat.SetFloatUniform("spotLight.cutOff", MathF.Cos(float.DegreesToRadians(12.5f)));
+       _objectMat.SetFloatUniform("spotLight.outerCutOff", MathF.Cos(float.DegreesToRadians(15.0f)));
+
+        _objectMat.SetMatrix4Uniform("view", _camera.view);
+        _objectMat.SetMatrix4Uniform("projection", _camera.projection);
 
         GL.ActiveTexture(TextureUnit.Texture0);
         GL.BindTexture(TextureTarget.Texture2D, _tex1);
@@ -221,87 +266,56 @@ public class ShotGame(GameWindowSettings gameWindowSettings, NativeWindowSetting
         GL.BindVertexArray(_lightVao);
         for (int i = 0; i < _cubeTransforms.Length; i++)
         {
-            var objectModel = Matrix4.Identity;
-
-            ImGuizmo.RecomposeMatrixFromComponents(ref _cubeTransforms[i].Position.X,
-                ref _cubeTransforms[i].EularRotation.X, ref _cubeTransforms[i].Scale.X, ref objectModel.Row0.X);
-
-            Matrix4.CreateFromQuaternion(Quaternion.FromEulerAngles(_cubeTransforms[i].EularRotation));
+            var objectModel = _cubeTransforms[i].Model;
 
             _objectMat.SetMatrix4Uniform("model", objectModel);
-            
-            var rayDir = ScreenPosToWorldRay();
-            if (MouseState.IsButtonPressed(MouseButton.Left) && RayCastObject(_camera.Position, rayDir, -Vector3.One - _cubeTransforms[i].Scale, Vector3.One + _cubeTransforms[i].Scale, objectModel))
-            {
-                _selectedObject = i;
-            }
-
-            if (i == _selectedObject)
-            {
-                _objectMat.SetIntUniform("selected", 1);
-            }
-            else
-            {
-                _objectMat.SetIntUniform("selected", 0);
-            }
+            _objectMat.SetIntUniform("selected", i == _selectedObject ? 1 : 0);
 
             GL.DrawArrays(PrimitiveType.Triangles, 0, 36);
         }
 
-        var lampModel = Matrix4.Identity * Matrix4.CreateTranslation(_lightPos) * Matrix4.CreateScale(0.2f);
-
         _lampMat.Use();
-        _lampMat.SetMatrix4Uniform("proj", _camera.Projection);
-        _lampMat.SetMatrix4Uniform("view", _camera.View);
-        _lampMat.SetMatrix4Uniform("model", lampModel);
+        _lampMat.SetMatrix4Uniform("proj", _camera.projection);
+        _lampMat.SetMatrix4Uniform("view", _camera.view);
+        foreach (var t in _lightTransforms)
+        {
+            _lampMat.SetMatrix4Uniform("model", t.Model);
+            GL.BindVertexArray(_cubeVao);
+            GL.DrawArrays(PrimitiveType.Triangles, 0, 36);
+        }
 
-        GL.BindVertexArray(_cubeVao);
-        GL.DrawArrays(PrimitiveType.Triangles, 0, 36);
 
         if (ImGui.Begin("Test"))
         {
             ImGui.Text($"Camera Position:{_camera.Position}");
-            ImGui.Text($"Camera Rotation:{_camera.Yaw}, {_camera.Pitch}");
+            ImGui.Text($"Camera Rotation:{_camera.yaw}, {_camera.pitch}");
             ImGui.Text($"Camera Zoom: {_camera.Fov}");
-            var snLightPos = _lightPos.OpenTk2Sys();
-            ImGui.DragFloat3("Light position", ref snLightPos, 0.01f);
-            _lightPos = snLightPos.Sys2OpenTk();
-            ImGui.End();
-        }
-        else
-        {
+            for (int i = 0; i < _lightTransforms.Length; i++)
+            {
+                var snLightPos = _lightTransforms[i].position.OpenTk2Sys();
+                ImGui.DragFloat3($"{i}##Light position", ref snLightPos, 0.01f);
+                _lightTransforms[i].position = snLightPos.Sys2OpenTk();
+
+            }
             ImGui.End();
         }
 
         if (ImGui.Begin("Inspector"))
         {
-            Matrix4 selectedObjectModel = Matrix4.Identity;
-            ImGuizmo.RecomposeMatrixFromComponents(ref _cubeTransforms[_selectedObject].Position.X,
-                ref _cubeTransforms[_selectedObject].EularRotation.X, ref _cubeTransforms[_selectedObject].Scale.X,
+            Matrix4 selectedObjectModel = _cubeTransforms[_selectedObject].Model;
+            ImGuizmo.Manipulate(ref _camera.view.Row0.X, ref _camera.projection.Row0.X, _gizmoOperation, _gizmoMode,
                 ref selectedObjectModel.Row0.X);
+            _cubeTransforms[_selectedObject].SetModel(selectedObjectModel);
 
-            ImGuizmo.Manipulate(ref _camera.View.Row0.X, ref _camera.Projection.Row0.X, _gizmoOperation, _gizmoMode,
-                ref selectedObjectModel.Row0.X);
-
-
-            ImGuizmo.DecomposeMatrixToComponents(ref selectedObjectModel.Row0.X,
-                ref _cubeTransforms[_selectedObject].Position.X,
-                ref _cubeTransforms[_selectedObject].EularRotation.X, ref _cubeTransforms[_selectedObject].Scale.X);
-
-            var selectedPosition = _cubeTransforms[_selectedObject].Position.OpenTk2Sys();
+            var selectedPosition = _cubeTransforms[_selectedObject].position.OpenTk2Sys();
             ImGui.DragFloat3("Position", ref selectedPosition, 0.01f);
-            _cubeTransforms[_selectedObject].Position = selectedPosition.Sys2OpenTk();
-            var selectedRotation = _cubeTransforms[_selectedObject].EularRotation.OpenTk2Sys();
+            _cubeTransforms[_selectedObject].position = selectedPosition.Sys2OpenTk();
+            var selectedRotation = _cubeTransforms[_selectedObject].eularRotation.OpenTk2Sys();
             ImGui.DragFloat3("Rotation", ref selectedRotation, 1.0f, -180, 180);
-            _cubeTransforms[_selectedObject].EularRotation = selectedRotation.Sys2OpenTk();
-            var selectedScale = _cubeTransforms[_selectedObject].Scale.OpenTk2Sys();
+            _cubeTransforms[_selectedObject].eularRotation = selectedRotation.Sys2OpenTk();
+            var selectedScale = _cubeTransforms[_selectedObject].scale.OpenTk2Sys();
             ImGui.DragFloat3("Scale", ref selectedScale, 0.1f);
-            _cubeTransforms[_selectedObject].Scale = selectedScale.Sys2OpenTk();
-
-            ImGui.End();
-        }
-        else
-        {
+            _cubeTransforms[_selectedObject].scale = selectedScale.Sys2OpenTk();
             ImGui.End();
         }
 
@@ -314,16 +328,10 @@ public class ShotGame(GameWindowSettings gameWindowSettings, NativeWindowSetting
                     _selectedObject = i;
                 }
             }
-
-            ImGui.End();
-        }
-        else
-        {
             ImGui.End();
         }
 
         _controller.Render();
-
         SwapBuffers();
     }
 
@@ -333,7 +341,7 @@ public class ShotGame(GameWindowSettings gameWindowSettings, NativeWindowSetting
 
         GL.Viewport(0, 0, e.Width, e.Height);
 
-        _camera.AspectRatio = e.Width / (float)e.Height;
+        _camera.aspectRatio = e.Width / (float)e.Height;
         _controller.WindowResized(e.Width, e.Height);
     }
 
@@ -405,9 +413,12 @@ public class ShotGame(GameWindowSettings gameWindowSettings, NativeWindowSetting
         var format = PixelFormat.Red;
 
         if (image.Comp == ColorComponents.RedGreenBlue)
+        {
             format = PixelFormat.Rgb;
-        else if (image.Comp == ColorComponents.RedGreenBlueAlpha)
+        }
+        else if (image.Comp == ColorComponents.RedGreenBlueAlpha){
             format = PixelFormat.Rgba;
+        }
 
         GL.BindTexture(TextureTarget.Texture2D, textureId);
         GL.TexImage2D(TextureTarget.Texture2D, 0, (PixelInternalFormat)format, image.Width, image.Height, 0, format,
@@ -420,83 +431,5 @@ public class ShotGame(GameWindowSettings gameWindowSettings, NativeWindowSetting
         GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMagFilter, (int)TextureMagFilter.Linear);
 
         return textureId;
-    }
-
-    private Vector3 ScreenPosToWorldRay()
-    {
-        Vector4 rayStartNdc = new Vector4(
-            (MouseState.X / ClientSize.X - 0.5f) * 2.0f,
-            (MouseState.Y / ClientSize.Y - 0.5f) * 2.0f,
-            -1.0f, // The near plane maps to Z=-1 in Normalized Device Coordinates
-            1.0f
-        );
-        Vector4 rayEndNdc = new Vector4(
-            (MouseState.X / ClientSize.X - 0.5f) * 2.0f,
-            (MouseState.Y / ClientSize.Y - 0.5f) * 2.0f,
-            0.0f,
-            1.0f
-        );
-
-        var inverseProjectionMatrix = _camera.Projection.Transposed().Inverted();
-
-        var inverseViewMatrix = _camera.View.Transposed().Inverted();
-
-        var rayStartCamera = inverseProjectionMatrix * rayStartNdc;
-        rayStartCamera /= rayStartCamera.W;
-        var rayStartWorld = inverseViewMatrix * rayStartCamera;
-        rayStartWorld /= rayStartWorld.W;
-        var rayEndCamera = inverseProjectionMatrix * rayEndNdc;
-        rayEndCamera /= rayEndCamera.W;
-        var rayEndWorld = inverseViewMatrix * rayEndCamera;
-        rayEndWorld /= rayEndWorld.W;
-
-
-        // Faster way (just one inverse)
-        //glm::mat4 M = glm::inverse(ProjectionMatrix * ViewMatrix);
-        //glm::vec4 lRayStart_world = M * lRayStart_NDC; lRayStart_world/=lRayStart_world.w;
-        //glm::vec4 lRayEnd_world   = M * lRayEnd_NDC  ; lRayEnd_world  /=lRayEnd_world.w;
-
-
-        Vector3 rayDirWorld = new Vector3(rayEndWorld - rayStartWorld).Normalized();
-
-        return rayDirWorld;
-    }
-
-    private bool RayCastObject(Vector3 rayOrigin,
-        Vector3 rayDirection,
-        Vector3 aabbMin,
-        Vector3 aabbMax,
-        Matrix4 modelMatrix)
-    {
-        var tMin = 0.0f;
-        var tMax = 100000.0f;
-
-        var oobPositionWorldspace = new Vector3(modelMatrix.Row3.X, modelMatrix.Row3.Y, modelMatrix.Row3.Z);
-
-        var delta = oobPositionWorldspace - rayOrigin;
-
-        var xAxis = new Vector3(modelMatrix.Row3.X, modelMatrix.Row0.Y, modelMatrix.Row0.Z);
-        var e = Vector3.Dot(xAxis, delta);
-        var f = Vector3.Dot(rayDirection, xAxis);
-
-        var t1 = (e + aabbMin.X) / f;
-        var t2 = (e + aabbMax.X) / f;
-
-        if (t1 > t2)
-        {
-            (t1, t2) = (t2, t1);
-        }
-
-        if (t2 < tMax)
-        {
-            tMax = t2;
-        }
-
-        if (t1 > tMin)
-        {
-            tMin = t1;
-        }
-
-        return tMax > tMin;
     }
 }
