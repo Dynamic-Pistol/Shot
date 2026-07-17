@@ -10,7 +10,7 @@ public class ShotCamera
     
     private readonly Vector3 _worldUp = Vector3.UnitY;
     private Vector3 _cameraUp = Vector3.UnitY;
-    public Vector3 CameraForward { get; private set; } = -Vector3.UnitZ;
+    public Vector3 Forward { get; private set; } = -Vector3.UnitZ;
     private Vector3 _cameraRight = Vector3.UnitX;
     
     public Vector3 Position { get; private set; } = new Vector3(0, 0, 6);
@@ -24,7 +24,7 @@ public class ShotCamera
 
     public void UpdateCamera()
     { 
-        view = Matrix4.LookAt(Position, Position + CameraForward, _cameraUp);
+        view = Matrix4.LookAt(Position, Position + Forward, _cameraUp);
         projection = Matrix4.CreatePerspectiveFieldOfView(MathHelper.DegreesToRadians(Fov),
             aspectRatio,
             0.1f, 100f);
@@ -38,7 +38,7 @@ public class ShotCamera
     public void MoveCamera(Vector3 moveInput, float delta, float scrollDelta)
     {
         Position += _cameraRight * moveInput.X * Speed * delta;
-        Position += CameraForward * moveInput.Y * Speed * delta;
+        Position += Forward * moveInput.Y * Speed * delta;
         Position += _cameraUp * moveInput.Z * Speed * delta;
         Fov = Math.Clamp(Fov - scrollDelta, 1, 45);
     }
@@ -59,9 +59,9 @@ public class ShotCamera
         front.X = MathF.Cos(MathHelper.DegreesToRadians(yaw)) * MathF.Cos(MathHelper.DegreesToRadians(pitch));
         front.Y = MathF.Sin(MathHelper.DegreesToRadians(pitch));
         front.Z = MathF.Sin(MathHelper.DegreesToRadians(yaw)) * MathF.Cos(MathHelper.DegreesToRadians(pitch));
-        CameraForward = Vector3.Normalize(front);
-        _cameraRight = Vector3.Normalize(Vector3.Cross(CameraForward, _worldUp));
-        _cameraUp = Vector3.Normalize(Vector3.Cross(_cameraRight, CameraForward));
+        Forward = Vector3.Normalize(front);
+        _cameraRight = Vector3.Normalize(Vector3.Cross(Forward, _worldUp));
+        _cameraUp = Vector3.Normalize(Vector3.Cross(_cameraRight, Forward));
     }
     
 
