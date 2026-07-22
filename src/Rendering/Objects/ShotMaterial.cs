@@ -158,7 +158,7 @@ public class ShotMaterial
     {
         if (location == -1)
         {
-            throw new Exception("Invalid location!");
+            ShotLogger.LogError("Invalid location!", []);
         }
         return location;
     }
