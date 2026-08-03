@@ -44,12 +44,12 @@ public class ShotMesh
             shader.SetIntUniform((name + number), i);
             GL.BindTexture(TextureTarget.Texture2D, textures[i].id);
         }
-        GL.ActiveTexture(TextureUnit.Texture0);
 
         // draw mesh
         GL.BindVertexArray(vao);
         GL.DrawElements(BeginMode.Triangles, indices.Count, DrawElementsType.UnsignedInt, 0);
         GL.BindVertexArray(0);
+        GL.ActiveTexture(TextureUnit.Texture0);
     }
 
     //  render data
@@ -68,7 +68,7 @@ public class ShotMesh
             BufferUsageHint.StaticDraw);
 
         GL.BindBuffer(BufferTarget.ElementArrayBuffer, ebo);
-        GL.BufferData(BufferTarget.ElementArrayBuffer, Marshal.SizeOf<ShotVertex>() * indices.Count, indices.ToArray(),
+        GL.BufferData(BufferTarget.ElementArrayBuffer, sizeof(uint) * indices.Count, indices.ToArray(),
             BufferUsageHint.StaticDraw);
 
         GL.VertexAttribPointer(0, 3, VertexAttribPointerType.Float, false, Marshal.SizeOf<ShotVertex>(),

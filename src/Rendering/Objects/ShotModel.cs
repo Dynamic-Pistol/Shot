@@ -45,6 +45,8 @@ public class ShotModel
 
         processNode(scene.RootNode, scene);
 
+        _ = 0;
+
     }
 
     void processNode(Node node, Scene scene)
@@ -72,14 +74,16 @@ public class ShotModel
             // process vertex positions, normals and texture coordinates
             // [...]
             vertex.Position = mesh.Vertices[i].Sys2OpenTk();
-            vertex.Normal = mesh.Normals[i].Sys2OpenTk();
-
-            if (mesh.TextureCoordinateChannels != null) // does the mesh contain texture coordinates?
+            if (mesh.HasNormals)
             {
-                Vector2 vec;
-                vec.X = mesh.TextureCoordinateChannels[0][i].X;
-                vec.Y = mesh.TextureCoordinateChannels[0][i].Y;
-                vertex.TexCoords = new(vec.X, vec.Y);
+                vertex.Normal = mesh.Normals[i].Sys2OpenTk();
+            }
+
+            if (mesh.TextureCoordinateChannels != null && mesh.TextureCoordinateChannels[0] != null) // does the mesh contain texture coordinates?
+            {
+                float X = mesh.TextureCoordinateChannels[0][i].X;
+                float Y = mesh.TextureCoordinateChannels[0][i].Y;
+                vertex.TexCoords = new(X, Y);
             }
             else
                 vertex.TexCoords = new(0);
@@ -132,6 +136,7 @@ public class ShotModel
                 texture.type = typeName;
                 texture.path = slot.FilePath;
                 textures.Add(texture);
+                loadedTextures.Add(texture);
             }
         }
         return textures;
@@ -144,7 +149,7 @@ public class ShotModel
 
         GL.GenTextures(1, out uint textureID);
 
-         using var fs = File.Open(filename, FileMode.Open, FileAccess.Read);
+        using var fs = File.Open(filename, FileMode.Open, FileAccess.Read);
         var image = ImageResult.FromStream(fs);
         var format = PixelFormat.Red;
 

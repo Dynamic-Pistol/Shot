@@ -28,6 +28,8 @@ public class ShotGame(GameWindowSettings gameWindowSettings, NativeWindowSetting
     protected override void OnLoad()
     {
         base.OnLoad();
+        StbImage.stbi_set_flip_vertically_on_load(1);
+
         _camera.aspectRatio = (float)FramebufferSize.X / FramebufferSize.Y;
         _camera.LockCamera();
         _controller = new ImGuiController(ClientSize.X, ClientSize.Y);
@@ -43,6 +45,8 @@ public class ShotGame(GameWindowSettings gameWindowSettings, NativeWindowSetting
             { ShaderType.VertexShader, File.ReadAllText("Assets/Shaders/model.vert") },
             { ShaderType.FragmentShader, File.ReadAllText("Assets/Shaders/model.frag") }
         });
+        GL.PolygonMode(TriangleFace.FrontAndBack, PolygonMode.Line);
+
     }
 
     protected override void OnUpdateFrame(FrameEventArgs args)
@@ -83,7 +87,7 @@ public class ShotGame(GameWindowSettings gameWindowSettings, NativeWindowSetting
 
         Matrix4 model = Matrix4.Identity;
         model *= Matrix4.CreateTranslation(0, 0, 0);
-        model *= Matrix4.CreateScale(1);
+        model *= Matrix4.CreateScale(15);
         backpackMat.SetMatrix4Uniform("model", model);
         backpack.Draw(backpackMat);
 
