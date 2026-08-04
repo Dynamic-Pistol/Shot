@@ -23,7 +23,6 @@ public class ShotGame(GameWindowSettings gameWindowSettings, NativeWindowSetting
 
     private ShotModel backpack;
     private ShotMaterial backpackMat;
-    private int _selectedObject;
 
     protected override void OnLoad()
     {
@@ -42,10 +41,10 @@ public class ShotGame(GameWindowSettings gameWindowSettings, NativeWindowSetting
         backpack = new ShotModel("Assets/backpack/backpack.obj");
         backpackMat = new ShotMaterial(new Dictionary<ShaderType, string>
         {
-            { ShaderType.VertexShader, File.ReadAllText("Assets/Shaders/model.vert") },
-            { ShaderType.FragmentShader, File.ReadAllText("Assets/Shaders/model.frag") }
+            { ShaderType.VertexShader, File.ReadAllText("Assets/Shaders/model_light.vert") },
+            { ShaderType.FragmentShader, File.ReadAllText("Assets/Shaders/model_light.frag") }
         });
-        GL.PolygonMode(TriangleFace.FrontAndBack, PolygonMode.Line);
+        // GL.PolygonMode(TriangleFace.FrontAndBack, PolygonMode.Line);
 
     }
 
@@ -84,6 +83,7 @@ public class ShotGame(GameWindowSettings gameWindowSettings, NativeWindowSetting
         backpackMat.Use();
         backpackMat.SetMatrix4Uniform("projection", _camera.projection);
         backpackMat.SetMatrix4Uniform("view", _camera.view);
+        backpackMat.SetVector3Uniform("viewPos", _camera.Position);
 
         Matrix4 model = Matrix4.Identity;
         model *= Matrix4.CreateTranslation(0, 0, 0);
@@ -125,6 +125,9 @@ public class ShotGame(GameWindowSettings gameWindowSettings, NativeWindowSetting
                 break;
             case Keys.J:
                 CursorState = _camera.LockCamera();
+                break;
+            case Keys.L:
+                backpackMat.SetVector3Uniform("lightPos", _camera.Position);
                 break;
             case Keys.Escape:
                 Close();
